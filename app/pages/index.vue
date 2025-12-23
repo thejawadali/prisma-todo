@@ -1,220 +1,120 @@
+<script setup lang="ts">
+import type { Todo } from '@prisma/client'
+
+const { data: todos, refresh } = await useFetch<Todo[]>('/api/todos')
+
+const newTodoTitle = ref('')
+const loading = ref(false)
+
+async function addTodo() {
+  if (!newTodoTitle.value.trim() || loading.value) return
+  
+  loading.value = true
+  try {
+    await $fetch('/api/todos', {
+      method: 'POST',
+      body: { title: newTodoTitle.value }
+    })
+    newTodoTitle.value = ''
+    await refresh()
+  } catch (error) {
+    console.error('Failed to add todo', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function toggleTodo(todo: Todo) {
+  const newStatus = todo.status === 'active' ? 'inActive' : 'active' // Assuming 'inActive' based on schema enum, or usually 'completed'. Schema has 'inActive'.
+  
+  // Optimistic update could be done here, but keeping it simple with refresh for now to ensure consistency
+  try {
+    await $fetch(`/api/todos/${todo.id}`, {
+      method: 'PATCH',
+      body: { status: newStatus }
+    })
+    await refresh()
+  } catch (error) {
+    console.error('Failed to update todo', error)
+  }
+}
+
+async function deleteTodo(id: string) {
+  if (!confirm('Are you sure?')) return
+
+  try {
+    await $fetch(`/api/todos/${id}`, {
+      method: 'DELETE'
+    })
+    await refresh()
+  } catch (error) {
+    console.error('Failed to delete todo', error)
+  }
+}
+</script>
+
 <template>
-  <div class="wrapper">
-    <div class="margins" style="padding-top: 3rem; ">
-      <div class="content">
-        <h1 class="heading">
-          Welcome to your new <span class="gradient__text">sidebase</span> app!
-        </h1>
-        <p class="description">
-          Read our documentation <a class="hover-underline-animation" href="https://sidebase.io/sidebase/welcome" target="_blank">here</a>.
-          Get started in no time with the following amazing modules:
-        </p>
+  <div class="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow-md overflow-hidden">
+      <div class="px-6 py-4 bg-gray-50 border-b border-gray-200">
+        <h1 class="text-xl font-semibold text-gray-800">My Todos</h1>
       </div>
 
-      <div class="modules_grid">
-        <div class="card">
-          <WelcomeTailwindDemo />
-        </div>
-        <div class="card">
-          <WelcomePrismaDemo />
-        </div>
-      </div>
-    </div>
+      <div class="p-6">
+        <form @submit.prevent="addTodo" class="flex gap-2 mb-6">
+          <input 
+            v-model="newTodoTitle"
+            type="text" 
+            placeholder="What needs to be done?" 
+            class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 px-4 py-2 border"
+            :disabled="loading"
+          />
+          <button 
+            type="submit"
+            :disabled="loading || !newTodoTitle"
+            class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+          >
+            {{ loading ? 'Adding...' : 'Add' }}
+          </button>
+        </form>
 
-    <div class="margins footer">
-      <div style="color: #D1D5DB">
-        Developed with love by
-        <NuxtLink href="https://sidestream.tech" target="_blank" class="hover-underline-animation">
-          Sidestream
-        </NuxtLink>
-      </div>
-      <div class="social">
-        <NuxtLink href="https://discord.gg/VzABbVsqAc" target="_blank" class="hover-underline-animation">
-          Discord
-        </NuxtLink>
-        <NuxtLink href="https://twitter.com/sidebase_io" target="_blank" class="hover-underline-animation">
-          Twitter
-        </NuxtLink>
-        <NuxtLink href="https://github.com/sidebase" target="_blank" class="hover-underline-animation">
-          Github
-        </NuxtLink>
+        <ul class="space-y-3">
+          <li v-for="todo in todos" :key="todo.id" class="flex items-center justify-between group p-3 bg-gray-50 rounded-md hover:bg-gray-100 transition-colors">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <input 
+                type="checkbox" 
+                :checked="todo.status !== 'active'" 
+                @change="toggleTodo(todo)"
+                class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded cursor-pointer"
+              />
+              <span 
+                :class="[
+                  'truncate select-none cursor-pointer',
+                  todo.status !== 'active' ? 'text-gray-400 line-through' : 'text-gray-700'
+                ]"
+                @click="toggleTodo(todo)"
+              >
+                {{ todo.title }}
+              </span>
+            </div>
+            
+            <button 
+              @click="deleteTodo(todo.id)"
+              class="text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity p-1"
+              title="Delete"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 000-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+              </svg>
+            </button>
+          </li>
+          
+          <li v-if="todos?.length === 0" class="text-center text-gray-500 py-4">
+            No todos yet. Add one above!
+          </li>
+        </ul>
       </div>
     </div>
   </div>
 </template>
 
-<style>
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
-
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
-    Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-    background-color: #eefbfc;
-    color: #484848;
-  }
-
-  /* Layout */
-  .wrapper {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 100vh;
-    color: #ffffff;
-    background-color: #0E0E10;
-  }
-  .margins {
-    padding-left: 1rem;
-    padding-right: 1rem;
-
-    @media (min-width: 1024px) {
-      padding-left: 5rem;
-      padding-right: 5rem;
-    }
-  }
-
-  /* Heading */
-  .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  .content .heading {
-    font-size: 2.4rem;
-    line-height: 2.25rem;
-    font-weight: 700;
-
-    @media (min-width: 1280px) {
-      font-size: 3rem;
-      line-height: 1;
-    }
-  }
-
-  .content .description {
-    font-size: 1.125rem;
-    line-height: 1.75rem;
-    color: #9CA3AF;
-
-    @media (min-width: 1280px) {
-      font-size: 1.25rem;
-      line-height: 1.75rem;
-    }
-  }
-
-  /* Modules */
-  .modules_grid {
-    display: grid;
-    margin-top: 2.5rem;
-    gap: 2rem;
-
-    @media (min-width: 768px) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    @media (min-width: 1280px) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .card {
-    position: relative;
-    padding: 30px;
-    border-radius: 10px;
-    transition: 0.5s;
-    box-shadow: inset 5px 5px 5px rgba(0, 0, 0, 0.2),
-    inset -5px -5px 15px rgba(255, 255, 255, 0.1),
-    5px 5px 15px rgba(0, 0, 0, 0.3), -5px -5px 15px rgba(255, 255, 255, 0.1);
-  }
-
-  .card .layout {
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-    justify-content: space-between;
-    height: 100%;
-  }
-
-  .card .layout .group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .card .layout .heading {
-    font-size: 1.5rem;
-    line-height: 2rem;
-    font-weight: 700;
-  }
-
-  .card .layout .description {
-    color: #D1D5DB;
-  }
-
-  .card .layout .group .actions {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  /* Footer */
-  .footer {
-    display: flex;
-    padding-top: 1rem;
-    padding-bottom: 1rem;
-    margin-top: 2.5rem;
-    justify-content: space-between;
-    align-items: center;
-    border-top-width: 1px;
-    border-color: #1F2937;
-    width: 100%;
-  }
-
-  .footer .social {
-    display: flex;
-    gap: 1.25rem;
-    align-items: center;
-  }
-
-  /* Special */
-  .gradient__text {
-    background: linear-gradient(to right, #7bceb6 10%, #12a87b 40%, #0FCF97 60%, #7bceb6 90%);
-    background-size: 200% auto;
-    color: #000;
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: shine 1s linear infinite;
-  }
-
-  @keyframes shine {
-    to {
-      background-position: 200% center;
-    }
-  }
-  .hover-underline-animation {
-    display: inline-block;
-    position: relative;
-    color: #5BF3C7;
-    text-decoration: none;
-  }
-
-  .hover-underline-animation::after {
-    content: '';
-    position: absolute;
-    width: 100%;
-    transform: scaleX(0);
-    height: 2px;
-    bottom: 0;
-    left: 0;
-    background-color: #5BF3C7;
-    transform-origin: bottom right;
-    transition: transform 0.25s ease-out;
-  }
-
-  .hover-underline-animation:hover::after {
-    transform: scaleX(1);
-    transform-origin: bottom left;
-  }
-</style>
