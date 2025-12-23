@@ -1,0 +1,39 @@
+{
+  "name": "prisma-todo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db": "node prisma/pglite.ts",
+    "start": "NODE_ENV=production node .output/server/index.mjs",
+    "typecheck": "nuxt typecheck",
+    "lint:fix": "eslint . --fix",
+    "lint": "oxlint --deny-warnings -D correctness -D suspicious -D perf && eslint --max-warnings 0 .",
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^6.17.1",
+    "@prisma/client": "^6.17.1",
+    "nuxt": "4.1.2",
+    "vue": "3.5.22",
+    "vue-router": "4.5.1"
+  },
+  "devDependencies": {
+    "pg-gateway": "0.3.0-beta.3",
+    "@electric-sql/pglite": "0.2.13",
+    "prisma": "^6.17.1",
+    "@nuxtjs/tailwindcss": "^6.14.0",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.1.1",
+    "oxlint": "^1.20.0",
+    "@antfu/eslint-config": "^5.4.1",
+    "eslint": "^9.37.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "packageManager": "pnpm@9.11.0"
+}
